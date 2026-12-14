@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tutorials</title>
+<style>
+  :root { color-scheme: light dark; font: 17px/1.5 -apple-system, BlinkMacSystemFont, sans-serif; }
+  body { margin: 0 auto; max-width: 40rem; padding: 2rem 1.25rem; }
+  h1 { font-size: 1.6rem; margin: 0 0 1.5rem; }
+  form { display: grid; gap: .75rem; }
+  [hidden] { display: none; }
+  input, button { font: inherit; padding: .6rem .8rem; border-radius: .5rem; border: 1px solid #8886; }
+  button { background: #0a84ff; color: white; border: none; }
+  label { font-size: .9rem; opacity: .75; }
+  #status { min-height: 1.5em; margin: 0; color: #d70015; }
+  ul { list-style: none; padding: 0; margin: 0; }
+  li { padding: .9rem 0; border-bottom: 1px solid #8884; }
+  li a { font-weight: 600; text-decoration: none; }
+  li small { display: block; opacity: .6; }
+</style>
+<h1>Tutorials</h1>
+<form id="unlock" hidden>
+  <input name="username" value="tutorials" autocomplete="username" hidden>
+  <input id="passphrase" type="password" autocomplete="current-password" placeholder="Passphrase">
+  <button>Unlock</button>
+  <label>Or choose the passphrase file <input id="file" type="file"></label>
+  <p id="status"></p>
+</form>
+<ul id="list" hidden></ul>
+<script src="/site.js"></script>
+<script>
+const form = document.getElementById('unlock'), status = document.getElementById('status');
+const next = new URLSearchParams(location.search).get('next');
+
+// False: the key doesn't open the catalog.
+async function enter(raw) {
+  const catalog = await decrypt('/catalog.enc', raw);
+  if (catalog === null) return false;
+  storeKey(raw);
+  if (next && next.startsWith('/') && !next.startsWith('//')) {
+    location.replace(next);
+    return true;
+  }
+  const list = document.getElementById('list');
+  for (const [slug, entry] of Object.entries(JSON.parse(catalog)).sort((a, b) => a[1].title.localeCompare(b[1].title))) {
+    const item = list.appendChild(document.createElement('li')), link = item.appendChild(document.createElement('a'));
+    link.href = `/${slug}/`;
+    link.textContent = entry.title;
+    item.appendChild(document.createElement('small')).textContent = `${slug} · ${entry.commit} · published ${entry.published}`;
+  }
+  form.hidden = true;
+  list.hidden = false;
+  return true;
+}
+
+async function unlock(passphrase) {
+  status.textContent = 'Unlocking…';
+  try {
+    status.textContent = await enter(await deriveKey(passphrase)) ? '' : 'Wrong passphrase.';
+  } catch (error) {
+    status.textContent = error.message;
+  }
+}
+
+form.addEventListener('submit', event => { event.preventDefault(); unlock(document.getElementById('passphrase').value); });
+document.getElementById('file').addEventListener('change', async event => unlock(await event.target.files[0].text()));
+
+(async () => {
+  const raw = storedKey();
+  try {
+    if (raw && await enter(raw)) return;
+  } catch (error) {
+    status.textContent = error.message;
+  }
+  form.hidden = false;
+})();
+</script>
+</html>
