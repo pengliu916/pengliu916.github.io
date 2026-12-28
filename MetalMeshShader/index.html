@@ -1,1 +1,94 @@
-<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Tutorial</title><script src="/site.js"></script><script>openPage()</script>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tutorial</title>
+<script>
+try {
+  const t = localStorage.getItem('tut-theme');
+  if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t);
+} catch {}
+</script>
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #f5f6f4; --surface: #ffffff; --surface-3: #e2e5e3; --rule: #d9dcdc;
+    --ink: #15181c; --ink-2: #4c535b; --muted: #636a72;
+    --accent: #c98500; --accent-ink: #8a5a00; --badge: #2a78d6; --gain: #0f7a52; --danger: #c62828;
+    --font-display: "Avenir Next Condensed", "Avenir Next", "Arial Narrow", sans-serif;
+    --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:where(:not([data-theme="light"])) {
+      color-scheme: dark;
+      --bg: #14181d; --surface: #1b2128; --surface-3: #2a333d; --rule: #2d3640;
+      --ink: #e8ebee; --ink-2: #a9b2bc; --muted: #7f8995;
+      --accent: #e6a532; --accent-ink: #f3bd59; --badge: #4b96f3; --gain: #2bc088; --danger: #ff6b6b;
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #14181d; --surface: #1b2128; --surface-3: #2a333d; --rule: #2d3640;
+    --ink: #e8ebee; --ink-2: #a9b2bc; --muted: #7f8995;
+    --accent: #e6a532; --accent-ink: #f3bd59; --badge: #4b96f3; --gain: #2bc088; --danger: #ff6b6b;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100vh; background: var(--bg); color: var(--ink); -webkit-font-smoothing: antialiased; }
+  body {
+    display: grid; place-items: center; padding: 24px 18px;
+    background: radial-gradient(circle at 50% 20%, color-mix(in srgb, var(--badge) 9%, transparent), transparent 60%), var(--bg);
+    font: 400 15px/1.5 -apple-system, BlinkMacSystemFont, sans-serif;
+  }
+  .card {
+    width: 100%; max-width: 420px; background: var(--surface); border: 1px solid var(--rule);
+    border-radius: 14px; padding: 24px; box-shadow: 0 18px 44px rgba(0,0,0,0.22);
+  }
+  .top { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; }
+  .badge {
+    font: 600 10.5px var(--font-mono); color: var(--badge);
+    background: color-mix(in srgb, var(--badge) 13%, transparent); padding: 3px 8px; border-radius: 5px;
+  }
+  .back { font: 500 11.5px var(--font-mono); color: var(--muted); text-decoration: none; }
+  .back:hover { color: var(--accent-ink); }
+  h1 { font: 700 24px/1.12 var(--font-display); margin: 0 0 4px; }
+  .slug { font: 500 11.5px var(--font-mono); color: var(--muted); margin-bottom: 18px; overflow-wrap: anywhere; }
+  .track { height: 7px; border-radius: 99px; background: var(--surface-3); overflow: hidden; margin-bottom: 9px; }
+  .fill { width: 8%; height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--accent), var(--accent-ink)); transition: width 0.14s ease-out; }
+  .metrics { display: flex; justify-content: space-between; gap: 8px; font: 500 11.5px var(--font-mono); color: var(--ink-2); margin-bottom: 16px; }
+  .pipe { display: flex; flex-direction: column; gap: 7px; padding-top: 12px; border-top: 1px solid var(--rule); font: 500 11.5px var(--font-mono); }
+  .step { display: flex; justify-content: space-between; color: var(--muted); }
+  .step[data-state="now"] { color: var(--ink); }
+  .step[data-state="now"] .val { color: var(--accent-ink); }
+  .step[data-state="done"] { color: var(--ink-2); }
+  .step[data-state="done"] .val { color: var(--gain); }
+  .err { margin: 14px 0 0; font: 500 12px/1.45 var(--font-mono); color: var(--danger); }
+  .retry {
+    margin-top: 12px; font: 600 12px var(--font-mono); padding: 8px 14px; border-radius: 7px;
+    border: 0; background: var(--accent); color: #14181d; cursor: pointer;
+  }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main class="card" aria-live="polite">
+  <div class="top">
+    <span class="badge">Encrypted Page</span>
+    <a class="back" href="/">← All Tutorials</a>
+  </div>
+  <h1 id="ld-title">Loading tutorial…</h1>
+  <div id="ld-slug" class="slug">page.enc</div>
+  <div class="track"><div id="ld-bar" class="fill"></div></div>
+  <div class="metrics"><span id="ld-label">Connecting…</span><span id="ld-bytes"></span></div>
+  <div class="pipe">
+    <div id="ld-s1" class="step" data-state="now"><span>1. Stream page.enc</span><span class="val">starting</span></div>
+    <div id="ld-s2" class="step"><span>2. AES-256-CBC decrypt</span><span class="val">waiting</span></div>
+    <div id="ld-s3" class="step"><span>3. Inflate &amp; mount</span><span class="val">waiting</span></div>
+  </div>
+  <p id="ld-error" class="err" hidden></p>
+  <button id="ld-retry" class="retry" type="button" onclick="location.reload()" hidden>Retry</button>
+</main>
+<script src="/site.js"></script>
+<script>openPage()</script>
+</body>
+</html>

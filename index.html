@@ -1,78 +1,844 @@
 <!doctype html>
 <html lang="en">
+<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Tutorials</title>
+<title>Systems &amp; Metal Library · Tutorials</title>
+<script>
+try {
+  const t = localStorage.getItem('tut-theme');
+  if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t);
+} catch {}
+</script>
 <style>
-  :root { color-scheme: light dark; font: 17px/1.5 -apple-system, BlinkMacSystemFont, sans-serif; }
-  body { margin: 0 auto; max-width: 40rem; padding: 2rem 1.25rem; }
-  h1 { font-size: 1.6rem; margin: 0 0 1.5rem; }
-  form { display: grid; gap: .75rem; }
-  [hidden] { display: none; }
-  input, button { font: inherit; padding: .6rem .8rem; border-radius: .5rem; border: 1px solid #8886; }
-  button { background: #0a84ff; color: white; border: none; }
-  label { font-size: .9rem; opacity: .75; }
-  #status { min-height: 1.5em; margin: 0; color: #d70015; }
-  ul { list-style: none; padding: 0; margin: 0; }
-  li { padding: .9rem 0; border-bottom: 1px solid #8884; }
-  li a { font-weight: 600; text-decoration: none; }
-  li small { display: block; opacity: .6; }
+  :root {
+    color-scheme: light;
+    --bg: #f5f6f4; --surface: #ffffff; --surface-2: #eceeec; --surface-3: #e2e5e3;
+    --rule: #d9dcdc; --rule-soft: rgba(21,24,28,0.07);
+    --ink: #15181c; --ink-2: #4c535b; --muted: #636a72;
+    --accent: #c98500; --accent-ink: #8a5a00; --on-accent: #15181c;
+    --sec-metal: #c98500; --sec-vision: #2a78d6; --sec-systems: #0f7a52;
+    --em: #6a4fc0; --gain: #0f7a52; --danger: #c62828;
+    --stage-bg: #171b20; --shadow: 0 10px 30px rgba(21,24,28,0.08);
+    --font-display: "Avenir Next Condensed", "Avenir Next", "Arial Narrow", sans-serif-condensed, sans-serif;
+    --font-body: Charter, "Bitstream Charter", "Iowan Old Style", Georgia, serif;
+    --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:where(:not([data-theme="light"])) {
+      color-scheme: dark;
+      --bg: #14181d; --surface: #1b2128; --surface-2: #232a32; --surface-3: #2a333d;
+      --rule: #2d3640; --rule-soft: rgba(255,255,255,0.06);
+      --ink: #e8ebee; --ink-2: #a9b2bc; --muted: #7f8995;
+      --accent: #e6a532; --accent-ink: #f3bd59; --on-accent: #14181d;
+      --sec-metal: #e6a532; --sec-vision: #4b96f3; --sec-systems: #2bc088;
+      --em: #b9a6ff; --gain: #6fd3a5; --danger: #ff6b6b;
+      --stage-bg: #0e1116; --shadow: 0 18px 44px rgba(0,0,0,0.38);
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #14181d; --surface: #1b2128; --surface-2: #232a32; --surface-3: #2a333d;
+    --rule: #2d3640; --rule-soft: rgba(255,255,255,0.06);
+    --ink: #e8ebee; --ink-2: #a9b2bc; --muted: #7f8995;
+    --accent: #e6a532; --accent-ink: #f3bd59; --on-accent: #14181d;
+    --sec-metal: #e6a532; --sec-vision: #4b96f3; --sec-systems: #2bc088;
+    --em: #b9a6ff; --gain: #6fd3a5; --danger: #ff6b6b;
+    --stage-bg: #0e1116; --shadow: 0 18px 44px rgba(0,0,0,0.38);
+  }
+
+  * { box-sizing: border-box; }
+  html { background: var(--bg); color: var(--ink); scroll-behavior: smooth; scroll-padding-top: 1.5rem; }
+  body { margin: 0; min-height: 100vh; font: 400 15.5px/1.55 var(--font-body); background: var(--bg); color: var(--ink); -webkit-font-smoothing: antialiased; }
+  a { color: inherit; text-decoration: none; }
+  button, input { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+  [hidden] { display: none !important; }
+  .mono { font-family: var(--font-mono); }
+
+  /* View switching */
+  #view-boot, #view-unlock, #view-library { display: none; }
+  body[data-view="boot"] #view-boot { display: grid; }
+  body[data-view="unlock"] #view-unlock { display: grid; }
+  body[data-view="library"] #view-library { display: grid; }
+
+  /* Boot view (stored key verifying catalog.enc) */
+  #view-boot { min-height: 100vh; place-items: center; padding: 24px; }
+  .boot-box { display: flex; flex-direction: column; align-items: center; gap: 14px; color: var(--muted); font: 500 12.5px var(--font-mono); }
+  .spinner { width: 28px; height: 28px; border-radius: 50%; border: 2.5px solid var(--rule); border-top-color: var(--accent); animation: spin 0.75s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Unlock view */
+  #view-unlock {
+    min-height: 100vh; place-items: center; padding: 24px 18px; position: relative;
+    background: radial-gradient(circle at 50% 0%, color-mix(in srgb, var(--accent) 11%, transparent), transparent 55%), var(--bg);
+  }
+  .unlock-top-btn {
+    position: fixed; top: 16px; right: 18px;
+    font: 500 11.5px var(--font-mono); padding: 6px 10px; border-radius: 7px;
+    border: 1px solid var(--rule); background: var(--surface); color: var(--ink-2); cursor: pointer;
+  }
+  .unlock-top-btn:hover { color: var(--ink); border-color: var(--accent); }
+  .ucard {
+    width: 100%; max-width: 410px; background: var(--surface); border: 1px solid var(--rule);
+    border-radius: 14px; padding: 28px 26px 24px; box-shadow: var(--shadow);
+  }
+  .uicon {
+    width: 42px; height: 42px; border-radius: 10px; display: grid; place-items: center; margin-bottom: 16px;
+    background: color-mix(in srgb, var(--accent) 13%, transparent);
+    border: 1px solid color-mix(in srgb, var(--accent) 34%, transparent);
+    color: var(--accent-ink);
+  }
+  .ukicker { font: 600 10.5px var(--font-mono); letter-spacing: 0.11em; text-transform: uppercase; color: var(--accent-ink); }
+  .ucard h1 { font: 700 29px/1.05 var(--font-display); margin: 5px 0 7px; letter-spacing: -0.01em; }
+  .usub { margin: 0 0 20px; font-size: 14px; line-height: 1.5; color: var(--ink-2); }
+  .field-row { display: flex; gap: 8px; margin-bottom: 12px; }
+  .pw-wrap { position: relative; flex: 1; display: flex; }
+  .pw-wrap input {
+    width: 100%; padding: 10px 38px 10px 12px; border-radius: 8px;
+    border: 1px solid var(--rule); background: var(--bg); color: var(--ink);
+    font: 500 13.5px var(--font-mono); transition: border-color 0.15s;
+  }
+  .pw-wrap input:focus { border-color: var(--accent); outline: none; }
+  .pw-eye {
+    position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+    width: 28px; height: 28px; border: 0; background: transparent; color: var(--muted);
+    cursor: pointer; display: grid; place-items: center; border-radius: 6px;
+  }
+  .pw-eye:hover { color: var(--ink); }
+  .ubtn {
+    padding: 10px 18px; border-radius: 8px; border: 0; background: var(--accent); color: var(--on-accent);
+    font: 700 13px var(--font-mono); cursor: pointer; white-space: nowrap; transition: filter 0.15s, opacity 0.15s;
+  }
+  .ubtn:hover { filter: brightness(1.06); }
+  .ubtn:disabled { opacity: 0.6; cursor: wait; }
+
+  .dropzone {
+    display: block; border: 1.5px dashed var(--rule); border-radius: 9px; padding: 12px 14px;
+    text-align: center; font: 500 11.5px/1.45 var(--font-mono); color: var(--ink-2);
+    background: color-mix(in srgb, var(--surface-2) 35%, transparent);
+    cursor: pointer; transition: border-color 0.15s, background 0.15s; margin-bottom: 14px;
+  }
+  .dropzone:hover, .dropzone.drag {
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 8%, transparent);
+  }
+  .dropzone b { color: var(--accent-ink); font-weight: 600; }
+
+  #status {
+    min-height: 1.35em; margin: 0 0 12px; font: 500 12px/1.4 var(--font-mono); color: var(--danger);
+  }
+  #status[data-tone="info"] { color: var(--accent-ink); }
+
+  .usteps {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+    padding-top: 13px; border-top: 1px solid var(--rule); font: 500 10.5px var(--font-mono);
+  }
+  .ustep { display: flex; align-items: center; gap: 5px; color: var(--muted); transition: color 0.15s; }
+  .ustep[data-state="now"] { color: var(--accent-ink); }
+  .ustep[data-state="done"] { color: var(--gain); }
+  .ustep[data-state="err"] { color: var(--danger); }
+  .udot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex-shrink: 0; }
+  .ustep[data-state="now"] .udot { animation: pulse 0.9s ease-in-out infinite; }
+  @keyframes pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.4; transform: scale(0.8); } }
+
+  /* Library view (Option A: House Editorial + Sticky Left Rail) */
+  #view-library {
+    grid-template-columns: 252px minmax(0, 1fr);
+    max-width: 1400px; margin: 0 auto; min-height: 100vh;
+  }
+  .rail {
+    position: sticky; top: 0; height: 100vh; overflow-y: auto;
+    padding: 28px 20px 24px 24px; border-right: 1px solid var(--rule);
+    display: flex; flex-direction: column; gap: 22px;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--surface) 45%, transparent), transparent 240px);
+  }
+  .brand-kicker { font: 600 10.5px/1 var(--font-mono); letter-spacing: 0.11em; text-transform: uppercase; color: var(--accent-ink); }
+  .brand h1 { font: 700 28px/1.02 var(--font-display); margin: 6px 0 4px; letter-spacing: -0.01em; }
+  .brand-sub { font: 400 12px/1.4 var(--font-mono); color: var(--muted); }
+
+  .search-wrap { position: relative; }
+  .search {
+    width: 100%; padding: 8px 28px 8px 11px; border-radius: 7px;
+    border: 1px solid var(--rule); background: var(--surface); color: var(--ink);
+    font: 400 12.5px var(--font-mono); transition: border-color 0.15s;
+  }
+  .search:focus { border-color: var(--accent); outline: none; }
+  .search-kbd {
+    position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
+    font: 500 10.5px var(--font-mono); color: var(--muted); pointer-events: none;
+    border: 1px solid var(--rule); border-radius: 4px; padding: 0 5px; line-height: 1.5;
+  }
+
+  .rail-label { font: 600 10.5px/1 var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
+  .rail-nav { display: flex; flex-direction: column; gap: 4px; }
+  .rail-sec {
+    display: grid; grid-template-columns: 8px 1fr auto; gap: 9px; align-items: center;
+    padding: 7px 9px; border-radius: 7px;
+    font: 500 13px/1.25 -apple-system, BlinkMacSystemFont, sans-serif; color: var(--ink-2);
+  }
+  .rail-sec:hover { background: var(--surface-2); color: var(--ink); }
+  .rail-sec.active { background: var(--surface-2); color: var(--ink); font-weight: 600; }
+  .rail-sec[data-empty="true"] { opacity: 0.42; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; }
+  .rail-sec-cnt {
+    font: 500 11px var(--font-mono); color: var(--muted); background: var(--surface);
+    padding: 1px 6px; border-radius: 10px; border: 1px solid var(--rule);
+  }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip {
+    font: 500 11.5px var(--font-mono); padding: 4px 9px; border-radius: 6px;
+    border: 1px solid var(--rule); background: var(--surface); color: var(--ink-2);
+    cursor: pointer;
+  }
+  .chip:hover { color: var(--ink); border-color: color-mix(in srgb, var(--accent) 55%, var(--rule)); }
+  .chip[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 600; }
+
+  .rail-tools { margin-top: auto; display: flex; gap: 8px; padding-top: 16px; border-top: 1px solid var(--rule); }
+  .tool-btn {
+    flex: 1; font: 500 11.5px var(--font-mono); padding: 7px 9px; border-radius: 6px;
+    border: 1px solid var(--rule); background: var(--surface); color: var(--ink-2);
+    cursor: pointer; text-align: center;
+  }
+  .tool-btn:hover { color: var(--ink); border-color: var(--accent); }
+
+  main { min-width: 0; padding: 30px 38px 64px; }
+  .mast {
+    display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 14px 20px;
+    padding-bottom: 18px; border-bottom: 1px solid var(--rule); margin-bottom: 28px;
+  }
+  .mast-eyebrow { font: 600 11px var(--font-mono); letter-spacing: 0.09em; text-transform: uppercase; color: var(--muted); }
+  .mast h2 { font: 700 clamp(28px, 3.2vw, 38px)/1.02 var(--font-display); margin: 4px 0 0; }
+  .mast-stats { display: flex; flex-wrap: wrap; gap: 8px 16px; font: 500 12px var(--font-mono); color: var(--ink-2); }
+  .mast-stats b { color: var(--ink); font-weight: 600; }
+
+  .sec { margin-bottom: 38px; }
+  .sec-head { margin-bottom: 16px; }
+  .sec-title-row { display: flex; align-items: center; gap: 10px; }
+  .sec-bar { width: 4px; height: 22px; border-radius: 2px; background: var(--sec); flex-shrink: 0; }
+  .sec-head h3 { font: 700 24px/1.1 var(--font-display); margin: 0; letter-spacing: 0.005em; }
+  .sec-cnt { font-size: 11.5px; color: var(--muted); margin-left: auto; }
+  .sec-desc { margin: 5px 0 0 14px; font-size: 14px; color: var(--ink-2); max-width: 68ch; }
+
+  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+  .card {
+    background: var(--surface); border: 1px solid var(--rule); border-radius: 11px;
+    overflow: hidden; display: flex; flex-direction: column;
+    transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+  }
+  .card:hover {
+    transform: translateY(-2px);
+    border-color: color-mix(in srgb, var(--accent) 55%, var(--rule));
+    box-shadow: var(--shadow);
+  }
+  .card-media {
+    position: relative; aspect-ratio: 16 / 9; background: var(--stage-bg);
+    overflow: hidden; border-bottom: 1px solid var(--rule);
+  }
+  .media-stage { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; }
+  .media-stage.loading {
+    background: linear-gradient(100deg, var(--surface-2) 25%, var(--surface-3) 50%, var(--surface-2) 75%);
+    background-size: 220% 100%; animation: shimmer 1.4s ease-in-out infinite;
+  }
+  @keyframes shimmer { to { background-position: -120% 0; } }
+  .media-stage img { width: 100%; height: 100%; display: block; }
+  .media-stage.is-cover img { object-fit: cover; }
+  .media-stage.is-contain { background: var(--stage-bg); padding: 10px; }
+  .media-stage.is-contain img { object-fit: contain; }
+  .media-stage.is-svg { background: var(--surface-2); padding: 10px 14px; }
+  .media-stage.is-svg svg { width: 100%; height: 100%; display: block; }
+  .media-fallback {
+    font: 600 12px var(--font-mono); color: var(--muted); letter-spacing: 0.06em; text-transform: uppercase;
+  }
+  .media-badges { position: absolute; top: 10px; right: 10px; display: flex; gap: 6px; pointer-events: none; }
+  .badge {
+    font: 600 11px var(--font-mono); padding: 3px 7px; border-radius: 5px;
+    background: rgba(14,17,22,0.78); color: #eef1f4;
+    border: 1px solid rgba(255,255,255,0.14); backdrop-filter: blur(6px);
+  }
+  .card-body { padding: 14px 16px 15px; display: flex; flex-direction: column; flex: 1; }
+  .card-eyebrow { font: 500 11px var(--font-mono); color: var(--accent-ink); margin-bottom: 4px; }
+  .card h4 { font: 700 20px/1.15 var(--font-display); margin: 0 0 7px; color: var(--ink); }
+  .card:hover h4 { color: var(--accent-ink); }
+  .card-sum {
+    margin: 0 0 12px; font-size: 13.5px; line-height: 1.48; color: var(--ink-2);
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .card-foot {
+    margin-top: auto; padding-top: 10px; border-top: 1px solid var(--rule-soft);
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+  }
+  .tags { display: flex; gap: 5px; flex-wrap: wrap; }
+  .tag {
+    font: 500 10.5px var(--font-mono); padding: 2px 7px; border-radius: 4px;
+    background: var(--surface-2); color: var(--ink-2); border: 1px solid var(--rule);
+  }
+  .meta { font-size: 11px; color: var(--muted); }
+
+  .empty {
+    text-align: center; padding: 56px 20px; border: 1px dashed var(--rule); border-radius: 12px;
+    background: var(--surface); color: var(--ink-2);
+  }
+  .empty h3 { font: 700 22px var(--font-display); margin: 0 0 8px; color: var(--ink); }
+  .empty p { margin: 0 0 16px; font-size: 14px; }
+  .empty button {
+    font: 600 12px var(--font-mono); padding: 8px 14px; border-radius: 7px;
+    border: 1px solid var(--accent); background: var(--accent); color: var(--on-accent); cursor: pointer;
+  }
+
+  /* Responsive: collapse rail to top strip on tablets & iPhone */
+  @media (max-width: 920px) {
+    #view-library { grid-template-columns: minmax(0, 1fr); }
+    .rail {
+      position: static; height: auto; min-width: 0; max-width: 100%; overflow: visible;
+      border-right: 0; border-bottom: 1px solid var(--rule);
+      padding: 18px 16px 16px; gap: 14px;
+    }
+    .rail > div { min-width: 0; }
+    .rail-nav { flex-direction: row; overflow-x: auto; max-width: 100%; padding-bottom: 2px; gap: 6px; -webkit-overflow-scrolling: touch; }
+    .rail-sec { white-space: nowrap; flex-shrink: 0; background: var(--surface); border: 1px solid var(--rule); }
+    .rail-tools { margin-top: 0; padding-top: 0; border-top: 0; }
+    main { padding: 22px 16px 48px; }
+    .search-kbd { display: none; }
+  }
+  @media (max-width: 680px) {
+    .grid { grid-template-columns: 1fr; }
+    .field-row { flex-direction: column; }
+    .ubtn { width: 100%; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 0.001ms !important; transition: none !important; scroll-behavior: auto !important; }
+  }
 </style>
-<h1>Tutorials</h1>
-<form id="unlock" hidden>
-  <input name="username" value="tutorials" autocomplete="username" hidden>
-  <input id="passphrase" type="password" autocomplete="current-password" placeholder="Passphrase">
-  <button>Unlock</button>
-  <label>Or choose the passphrase file <input id="file" type="file"></label>
-  <p id="status"></p>
-</form>
-<ul id="list" hidden></ul>
+</head>
+<body data-view="boot">
+
+<section id="view-boot" aria-live="polite">
+  <div class="boot-box">
+    <div class="spinner" aria-hidden="true"></div>
+    <span id="boot-msg">Opening tutorial library…</span>
+  </div>
+</section>
+
+<section id="view-unlock">
+  <button type="button" class="unlock-top-btn" data-theme-toggle>Theme: auto</button>
+  <form id="unlock" class="ucard" novalidate>
+    <div class="uicon" aria-hidden="true">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>
+      </svg>
+    </div>
+    <div class="ukicker">pengliu916.github.io</div>
+    <h1>Unlock Tutorial Library</h1>
+    <p class="usub">Decrypts locally in your browser with AES-256-CBC. The passphrase never leaves this device.</p>
+    <input name="username" value="tutorials" autocomplete="username" hidden>
+    <div class="field-row">
+      <div class="pw-wrap">
+        <input id="passphrase" type="password" autocomplete="current-password" placeholder="Passphrase" aria-label="Passphrase">
+        <button type="button" id="toggle-pw" class="pw-eye" aria-label="Show passphrase" title="Show passphrase">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/>
+          </svg>
+        </button>
+      </div>
+      <button type="submit" id="unlock-btn" class="ubtn">Unlock</button>
+    </div>
+    <label id="dropzone" class="dropzone">
+      Drop <b>tutorial-pages.key</b> here or tap to pick from Files
+      <input id="file" type="file" hidden>
+    </label>
+    <p id="status" role="status" aria-live="polite"></p>
+    <div class="usteps" aria-hidden="true">
+      <div class="ustep" id="us-derive"><span class="udot"></span><span>Derive key</span></div>
+      <div class="ustep" id="us-decrypt"><span class="udot"></span><span>Decrypt catalog</span></div>
+      <div class="ustep" id="us-ready"><span class="udot"></span><span>Library</span></div>
+    </div>
+  </form>
+</section>
+
+<div id="view-library">
+  <aside class="rail">
+    <div class="brand">
+      <div class="brand-kicker">pengliu916.github.io</div>
+      <h1>Systems &amp; Metal Library</h1>
+      <div class="brand-sub">Encrypted growth-path monographs</div>
+    </div>
+    <div class="search-wrap">
+      <input id="search" class="search" type="search" placeholder="Filter tutorials, APIs, tags…" aria-label="Filter tutorials">
+      <span class="search-kbd" aria-hidden="true">/</span>
+    </div>
+    <div>
+      <div class="rail-label">Sections</div>
+      <nav id="rail-nav" class="rail-nav" aria-label="Tutorial sections"></nav>
+    </div>
+    <div>
+      <div class="rail-label">Topic Filter</div>
+      <div id="topic-chips" class="chips" role="group" aria-label="Filter by topic"></div>
+    </div>
+    <div class="rail-tools">
+      <button type="button" class="tool-btn" data-theme-toggle>Theme: auto</button>
+      <button type="button" id="lock-btn" class="tool-btn">Lock</button>
+    </div>
+  </aside>
+  <main>
+    <header class="mast">
+      <div>
+        <div class="mast-eyebrow">One commit per chapter · Real hardware measurements</div>
+        <h2>Growth-Path Tutorials</h2>
+      </div>
+      <div id="mast-stats" class="mast-stats"></div>
+    </header>
+    <div id="sections"></div>
+  </main>
+</div>
+
 <script src="/site.js"></script>
 <script>
-const form = document.getElementById('unlock'), status = document.getElementById('status');
-const next = new URLSearchParams(location.search).get('next');
+const SECTIONS = [
+  {
+    id: 'metal',
+    title: 'Metal 4 & GPU Rendering',
+    desc: 'Modern Apple GPU pipelines built from scratch: mesh shaders, hardware ray tracing, in-shader neural networks, USDZ animation, and MetalFX upscaling.',
+    color: 'var(--sec-metal)',
+  },
+  {
+    id: 'vision',
+    title: 'Vision, Motion & Signal Processing',
+    desc: 'Sub-pixel phase magnification, zero-GPU breath detection, and real-time Core ML instance segmentation + tracking on Apple Silicon.',
+    color: 'var(--sec-vision)',
+  },
+  {
+    id: 'systems',
+    title: 'Systems, Protocols & macOS',
+    desc: 'Reverse-engineered camera protocols, QUIC telemetry & parameter sync, and native macOS ScreenSaver + hardware HEVC pipelines.',
+    color: 'var(--sec-systems)',
+  },
+];
 
-// False: the key doesn't open the catalog.
-async function enter(raw) {
-  const catalog = await decrypt('/catalog.enc', raw);
-  if (catalog === null) return false;
+const TOPIC_ORDER = ['Metal', 'Video', 'Core ML', 'Signal', 'Systems'];
+
+const body = document.body;
+const form = document.getElementById('unlock');
+const pwInput = document.getElementById('passphrase');
+const unlockBtn = document.getElementById('unlock-btn');
+const statusEl = document.getElementById('status');
+const dropzone = document.getElementById('dropzone');
+const fileInput = document.getElementById('file');
+const searchInput = document.getElementById('search');
+const railNav = document.getElementById('rail-nav');
+const topicChips = document.getElementById('topic-chips');
+const sectionsEl = document.getElementById('sections');
+const mastStats = document.getElementById('mast-stats');
+const usDerive = document.getElementById('us-derive');
+const usDecrypt = document.getElementById('us-decrypt');
+const usReady = document.getElementById('us-ready');
+
+const next = new URLSearchParams(location.search).get('next');
+let activeKey = null;
+let allItems = [];
+let activeTopic = 'All';
+let searchQuery = '';
+let thumbObserver = null;
+let scrollObserver = null;
+const thumbCache = new Map();
+const objectUrls = [];
+
+function syncThemeButtons(theme) {
+  document.querySelectorAll('[data-theme-toggle]').forEach(btn => {
+    btn.textContent = `Theme: ${theme}`;
+  });
+}
+syncThemeButtons(initTheme());
+document.querySelectorAll('[data-theme-toggle]').forEach(btn => {
+  btn.addEventListener('click', () => syncThemeButtons(cycleTheme()));
+});
+
+document.getElementById('toggle-pw').addEventListener('click', () => {
+  const show = pwInput.type === 'password';
+  pwInput.type = show ? 'text' : 'password';
+  pwInput.focus();
+});
+
+function setStatus(text, tone = 'err') {
+  statusEl.textContent = text;
+  statusEl.dataset.tone = tone;
+}
+
+function resetSteps() {
+  for (const el of [usDerive, usDecrypt, usReady]) el.dataset.state = '';
+}
+
+function fallbackCategory(slug, entry) {
+  if (entry.category && SECTIONS.some(s => s.id === entry.category)) return entry.category;
+  const hay = `${slug} ${entry.title || ''} ${entry.eyebrow || ''}`.toLowerCase();
+  if (/^metal/.test(slug.toLowerCase())) return 'metal';
+  if (/riesz|breath|detection|vision|segment|track/.test(hay)) return 'vision';
+  return 'systems';
+}
+
+function normalizeTags(entry, cat) {
+  if (Array.isArray(entry.tags) && entry.tags.length) return entry.tags;
+  if (cat === 'metal') return ['Metal'];
+  if (cat === 'vision') return ['Video'];
+  return ['Systems'];
+}
+
+function matchesTopic(item, topic) {
+  if (topic === 'All') return true;
+  return item.tags.some(t => t.toLowerCase().startsWith(topic.toLowerCase()));
+}
+
+function matchesSearch(item, q) {
+  if (!q) return true;
+  const hay = `${item.slug} ${item.title} ${item.summary} ${item.eyebrow} ${item.tags.join(' ')} ${item.commit}`.toLowerCase();
+  return q.split(/\s+/).every(term => hay.includes(term));
+}
+
+function el(tag, attrs = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v == null) continue;
+    if (k === 'class') node.className = v;
+    else if (k === 'text') node.textContent = v;
+    else if (k.startsWith('on')) node.addEventListener(k.slice(2), v);
+    else node.setAttribute(k, v);
+  }
+  for (const c of children.flat()) {
+    if (c != null) node.append(typeof c === 'string' ? document.createTextNode(c) : c);
+  }
+  return node;
+}
+
+// Thumbnail queue with 4-way concurrency so initial render stays crisp and responsive
+const thumbQueue = [];
+let thumbInFlight = 0;
+function enqueueThumb(item, stage) {
+  const cached = thumbCache.get(item.slug);
+  if (cached) return mountThumb(stage, cached);
+  thumbQueue.push({ item, stage });
+  pumpThumbQueue();
+}
+
+function pumpThumbQueue() {
+  while (thumbInFlight < 4 && thumbQueue.length) {
+    const { item, stage } = thumbQueue.shift();
+    if (!stage.isConnected) continue;
+    if (thumbCache.has(item.slug)) { mountThumb(stage, thumbCache.get(item.slug)); continue; }
+    thumbInFlight++;
+    loadThumb(item, stage).finally(() => { thumbInFlight--; pumpThumbQueue(); });
+  }
+}
+
+async function loadThumb(item, stage) {
+  if (!activeKey || !item.thumb) {
+    mountThumb(stage, { kind: 'none', slug: item.slug });
+    return;
+  }
+  try {
+    const bytes = await decryptBytes(`/${item.slug}/${item.thumb}`, activeKey);
+    if (!bytes) { mountThumb(stage, { kind: 'none', slug: item.slug }); return; }
+    let entry;
+    if (item.thumbKind === 'svg') {
+      entry = { kind: 'svg', text: new TextDecoder().decode(bytes) };
+    } else {
+      const mime = item.thumbKind === 'png' ? 'image/png' : item.thumbKind === 'webp' ? 'image/webp' : 'image/jpeg';
+      const url = URL.createObjectURL(new Blob([bytes], { type: mime }));
+      objectUrls.push(url);
+      entry = { kind: 'img', url, fit: item.thumbFit || 'cover', alt: item.title };
+    }
+    thumbCache.set(item.slug, entry);
+    mountThumb(stage, entry);
+  } catch {
+    mountThumb(stage, { kind: 'none', slug: item.slug });
+  }
+}
+
+function mountThumb(stage, entry) {
+  stage.classList.remove('loading', 'is-cover', 'is-contain', 'is-svg');
+  stage.textContent = '';
+  if (entry.kind === 'img') {
+    stage.classList.add(entry.fit === 'contain' ? 'is-contain' : 'is-cover');
+    stage.append(el('img', { src: entry.url, alt: entry.alt, decoding: 'async' }));
+  } else if (entry.kind === 'svg') {
+    stage.classList.add('is-svg');
+    const doc = new DOMParser().parseFromString(entry.text, 'image/svg+xml');
+    const svg = doc.documentElement;
+    if (svg && svg.nodeName.toLowerCase() === 'svg') {
+      stage.append(document.importNode(svg, true));
+    } else {
+      stage.append(el('span', { class: 'media-fallback', text: 'Diagram' }));
+    }
+  } else {
+    stage.append(el('span', { class: 'media-fallback', text: entry.slug }));
+  }
+}
+
+function renderStats() {
+  const totalCh = allItems.reduce((s, i) => s + (i.chapters || 0), 0);
+  const totalMB = allItems.reduce((s, i) => s + (i.encBytes || 0), 0) / 1e6;
+  mastStats.textContent = '';
+  const pairs = [
+    [String(allItems.length), 'tutorials'],
+    [String(SECTIONS.length), 'tracks'],
+    ...(totalCh ? [[String(totalCh), 'chapters']] : []),
+    ...(totalMB > 0 ? [[`${totalMB.toFixed(1)} MB`, 'encrypted']] : []),
+  ];
+  for (const [val, lbl] of pairs) {
+    mastStats.append(el('span', {}, el('b', { text: val }), ' ' + lbl));
+  }
+}
+
+function renderTopicChips() {
+  topicChips.textContent = '';
+  const topics = ['All', ...TOPIC_ORDER];
+  for (const topic of topics) {
+    const count = allItems.filter(it => matchesTopic(it, topic)).length;
+    if (topic !== 'All' && count === 0) continue;
+    topicChips.append(el('button', {
+      type: 'button',
+      class: 'chip',
+      'aria-pressed': String(activeTopic === topic),
+      text: `${topic} (${count})`,
+      onclick: () => { activeTopic = topic; renderLibrary(); },
+    }));
+  }
+}
+
+function renderLibrary() {
+  if (thumbObserver) thumbObserver.disconnect();
+  if (scrollObserver) scrollObserver.disconnect();
+
+  const q = searchQuery.trim().toLowerCase();
+  const visible = allItems.filter(it => matchesTopic(it, activeTopic) && matchesSearch(it, q));
+
+  renderTopicChips();
+  railNav.textContent = '';
+  sectionsEl.textContent = '';
+
+  thumbObserver = new IntersectionObserver(entries => {
+    for (const e of entries) {
+      if (!e.isIntersecting) continue;
+      thumbObserver.unobserve(e.target);
+      const slug = e.target.dataset.slug;
+      const item = allItems.find(i => i.slug === slug);
+      if (item) enqueueThumb(item, e.target);
+    }
+  }, { rootMargin: '220px 0px' });
+
+  const secLinks = new Map();
+  let renderedSections = 0;
+
+  for (const sec of SECTIONS) {
+    const secItems = visible.filter(it => it.category === sec.id);
+    const navLink = el('a', {
+      class: 'rail-sec',
+      href: `#sec-${sec.id}`,
+      'data-empty': String(secItems.length === 0),
+    },
+      el('span', { class: 'dot', style: `background:${sec.color}` }),
+      el('span', { text: sec.title }),
+      el('span', { class: 'rail-sec-cnt', text: String(secItems.length) }),
+    );
+    railNav.append(navLink);
+    secLinks.set(`sec-${sec.id}`, navLink);
+
+    if (secItems.length === 0) continue;
+    renderedSections++;
+
+    const grid = el('div', { class: 'grid' });
+    for (const it of secItems) {
+      const stage = el('div', { class: 'media-stage loading', 'data-slug': it.slug });
+      const badges = el('div', { class: 'media-badges' });
+      if (it.chapters) badges.append(el('span', { class: 'badge', text: `${it.chapters} ch` }));
+      if (it.encBytes) {
+        const sz = it.encBytes < 100000 ? `${Math.max(1, Math.round(it.encBytes / 1024))} KB` : `${(it.encBytes / 1e6).toFixed(1)} MB`;
+        badges.append(el('span', { class: 'badge', text: sz }));
+      }
+
+      const card = el('a', { class: 'card', href: `/${it.slug}/` },
+        el('div', { class: 'card-media' }, stage, badges),
+        el('div', { class: 'card-body' },
+          el('div', { class: 'card-eyebrow', text: it.slug }),
+          el('h4', { text: it.title }),
+          it.summary ? el('p', { class: 'card-sum', text: it.summary }) : null,
+          el('div', { class: 'card-foot' },
+            el('div', { class: 'tags' }, it.tags.slice(0, 3).map(t => el('span', { class: 'tag', text: t }))),
+            el('span', { class: 'meta mono', text: `${it.commit} · ${it.published}` }),
+          ),
+        ),
+      );
+      grid.append(card);
+      if (thumbCache.has(it.slug)) mountThumb(stage, thumbCache.get(it.slug));
+      else thumbObserver.observe(stage);
+    }
+
+    const secEl = el('section', { class: 'sec', id: `sec-${sec.id}` },
+      el('div', { class: 'sec-head', style: `--sec:${sec.color}` },
+        el('div', { class: 'sec-title-row' },
+          el('span', { class: 'sec-bar' }),
+          el('h3', { text: sec.title }),
+          el('span', { class: 'sec-cnt mono', text: `${secItems.length} ${secItems.length === 1 ? 'tutorial' : 'tutorials'}` }),
+        ),
+        el('p', { class: 'sec-desc', text: sec.desc }),
+      ),
+      grid,
+    );
+    sectionsEl.append(secEl);
+  }
+
+  if (renderedSections === 0) {
+    sectionsEl.append(el('div', { class: 'empty' },
+      el('h3', { text: 'No matching tutorials' }),
+      el('p', { text: `Nothing matched "${searchQuery || activeTopic}".` }),
+      el('button', { type: 'button', text: 'Reset filters', onclick: () => {
+        activeTopic = 'All'; searchQuery = ''; searchInput.value = ''; renderLibrary();
+      }}),
+    ));
+  } else {
+    const firstActive = sectionsEl.querySelector('.sec');
+    if (firstActive && secLinks.has(firstActive.id)) secLinks.get(firstActive.id).classList.add('active');
+    scrollObserver = new IntersectionObserver(entries => {
+      for (const e of entries) {
+        if (!e.isIntersecting) continue;
+        secLinks.forEach(a => a.classList.remove('active'));
+        secLinks.get(e.target.id)?.classList.add('active');
+      }
+    }, { rootMargin: '-18% 0px -70% 0px' });
+    sectionsEl.querySelectorAll('.sec').forEach(s => scrollObserver.observe(s));
+  }
+}
+
+// False: key doesn't open the catalog.
+async function enter(raw, showSteps = false) {
+  if (showSteps) { usDecrypt.dataset.state = 'now'; await nextFrame(); }
+  const catalogText = await decrypt('/catalog.enc', raw);
+  if (catalogText === null) return false;
+  if (showSteps) { usDecrypt.dataset.state = 'done'; usReady.dataset.state = 'done'; await nextFrame(); }
+
   storeKey(raw);
+  activeKey = raw;
+
+  const parsed = JSON.parse(catalogText);
+  const titleMap = {};
+  allItems = Object.entries(parsed).map(([slug, entry]) => {
+    const category = fallbackCategory(slug, entry);
+    titleMap[slug] = entry.title || slug;
+    return {
+      slug,
+      title: entry.title || slug,
+      commit: entry.commit || '',
+      published: entry.published || '',
+      summary: entry.summary || '',
+      eyebrow: entry.eyebrow || '',
+      chapters: entry.chapters || 0,
+      encBytes: entry.encBytes || 0,
+      category,
+      tags: normalizeTags(entry, category),
+      thumb: entry.thumb || '',
+      thumbKind: entry.thumbKind || 'jpeg',
+      thumbFit: entry.thumbFit || 'cover',
+    };
+  }).sort((a, b) => (b.published || '').localeCompare(a.published || '') || a.title.localeCompare(b.title));
+
+  setSessionTitles(titleMap);
+
   if (next && next.startsWith('/') && !next.startsWith('//')) {
     location.replace(next);
     return true;
   }
-  const list = document.getElementById('list');
-  for (const [slug, entry] of Object.entries(JSON.parse(catalog)).sort((a, b) => a[1].title.localeCompare(b[1].title))) {
-    const item = list.appendChild(document.createElement('li')), link = item.appendChild(document.createElement('a'));
-    link.href = `/${slug}/`;
-    link.textContent = entry.title;
-    item.appendChild(document.createElement('small')).textContent = `${slug} · ${entry.commit} · published ${entry.published}`;
-  }
-  form.hidden = true;
-  list.hidden = false;
+
+  renderStats();
+  renderLibrary();
+  body.dataset.view = 'library';
   return true;
 }
 
 async function unlock(passphrase) {
-  status.textContent = 'Unlocking…';
+  const cleaned = (passphrase || '').trim();
+  if (!cleaned) { setStatus('Enter a passphrase or choose a key file.'); pwInput.focus(); return; }
+  unlockBtn.disabled = true;
+  resetSteps();
+  usDerive.dataset.state = 'now';
+  setStatus('Deriving 256-bit key (600,000 PBKDF2 rounds)…', 'info');
+  await nextFrame();
   try {
-    status.textContent = await enter(await deriveKey(passphrase)) ? '' : 'Wrong passphrase.';
+    const raw = await deriveKey(cleaned);
+    usDerive.dataset.state = 'done';
+    setStatus('Decrypting catalog…', 'info');
+    const ok = await enter(raw, true);
+    if (!ok) {
+      usDecrypt.dataset.state = 'err';
+      setStatus('Wrong passphrase. Check spelling or pick tutorial-pages.key.');
+      pwInput.select();
+    } else {
+      setStatus('', 'info');
+      pwInput.value = '';
+    }
   } catch (error) {
-    status.textContent = error.message;
+    usDecrypt.dataset.state = 'err';
+    setStatus(error.message || 'Unlock failed.');
+  } finally {
+    unlockBtn.disabled = false;
   }
 }
 
-form.addEventListener('submit', event => { event.preventDefault(); unlock(document.getElementById('passphrase').value); });
-document.getElementById('file').addEventListener('change', async event => unlock(await event.target.files[0].text()));
+form.addEventListener('submit', e => { e.preventDefault(); unlock(pwInput.value); });
+
+fileInput.addEventListener('change', async e => {
+  const f = e.target.files?.[0];
+  if (f) await unlock(await f.text());
+  fileInput.value = '';
+});
+
+dropzone.addEventListener('dragover', e => { e.preventDefault(); dropzone.classList.add('drag'); });
+dropzone.addEventListener('dragleave', () => dropzone.classList.remove('drag'));
+dropzone.addEventListener('drop', async e => {
+  e.preventDefault();
+  dropzone.classList.remove('drag');
+  const f = e.dataTransfer?.files?.[0];
+  if (f) await unlock(await f.text());
+});
+
+searchInput.addEventListener('input', () => {
+  searchQuery = searchInput.value;
+  renderLibrary();
+});
+
+document.addEventListener('keydown', e => {
+  if (body.dataset.view !== 'library') return;
+  if (e.key === '/' && document.activeElement !== searchInput && !e.metaKey && !e.ctrlKey && !e.altKey) {
+    e.preventDefault();
+    searchInput.focus();
+  } else if (e.key === 'Escape' && document.activeElement === searchInput) {
+    searchQuery = ''; searchInput.value = ''; searchInput.blur(); renderLibrary();
+  }
+});
+
+document.getElementById('lock-btn').addEventListener('click', () => {
+  clearKey();
+  activeKey = null;
+  thumbCache.clear();
+  for (const u of objectUrls.splice(0)) URL.revokeObjectURL(u);
+  resetSteps();
+  setStatus('', 'info');
+  body.dataset.view = 'unlock';
+  pwInput.focus();
+});
 
 (async () => {
   const raw = storedKey();
-  try {
-    if (raw && await enter(raw)) return;
-  } catch (error) {
-    status.textContent = error.message;
+  if (raw) {
+    try {
+      if (await enter(raw, false)) return;
+      clearKey();
+    } catch (error) {
+      setStatus(error.message || 'Could not load catalog.');
+    }
   }
-  form.hidden = false;
+  body.dataset.view = 'unlock';
+  pwInput.focus();
 })();
 </script>
+</body>
 </html>
